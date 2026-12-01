@@ -165,13 +165,29 @@ export default function ProfileTab({
 
       <div>
         <label className="mb-1 block text-xs text-slate-400">
-          Résumé de base
+          Résumé de base (CV)
         </label>
         <textarea
           rows={3}
           value={draft.summary}
           onChange={(e) => setDraft({ ...draft, summary: e.target.value })}
           className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+        />
+      </div>
+
+      <div>
+        <label className="mb-1 block text-xs text-emerald-300">
+          Mon histoire &amp; ce qui m&apos;anime (utilisé dans tes mails pour
+          parler avec le coeur)
+        </label>
+        <textarea
+          rows={3}
+          value={draft.personalStory || ""}
+          onChange={(e) =>
+            setDraft({ ...draft, personalStory: e.target.value })
+          }
+          placeholder="Explique avec tes mots ton parcours (Data -> e-Santé ISEN Toulon), pourquoi tu as choisi ce domaine et ce qui te donne envie..."
+          className="w-full rounded-lg border border-emerald-900/60 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
         />
       </div>
 

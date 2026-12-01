@@ -2,7 +2,7 @@ import { MasterProfile, RadarCompany } from "@/types";
 
 export const DEFAULT_PROFILE: MasterProfile = {
   fullName: "Prénom NOM",
-  headline: "Élève-Ingénieur Data & e-Santé / Dispositifs Médicaux (ISEN Toulon)",
+  headline: "Étudiante Ingénieure Data & e-Santé / Dispositifs Médicaux (ISEN Toulon)",
   email: "prenom.nom@isen-mediterranee.fr",
   phone: "+33 6 00 00 00 00",
   city: "Toulon (Var - PACA)",
@@ -13,7 +13,9 @@ export const DEFAULT_PROFILE: MasterProfile = {
   targetAvailability:
     "Stage 4 mois (juin à septembre) avec possibilité de poursuite en alternance à la rentrée",
   summary:
-    "Élève-ingénieur à l'ISEN Toulon en spécialité e-Santé et Dispositifs Médicaux, orienté Data Engineering, Data Science et Valorisation des données (santé et industrie). Recherche un stage de 4 mois de juin à septembre en région PACA (Toulon, Aix-Marseille, Nice/Sophia) avec possibilité de poursuite en alternance.",
+    "Étudiante en cycle ingénieur à l'ISEN Toulon (spécialité e-Santé et Dispositifs Médicaux) avec un parcours initial en Data. Je recherche un stage de 4 mois de juin à septembre en région PACA (Toulon, Aix-Marseille, Nice/Sophia) avec l'envie réelle de poursuivre en alternance à la rentrée.",
+  personalStory:
+    "Avant de rejoindre la spécialité e-Santé et Dispositifs Médicaux à l'ISEN Toulon, j'ai d'abord étudié et pratiqué la Data. J'ai voulu relier ces deux univers parce que ce qui me motive vraiment, c'est que la donnée serve à quelque chose de concret et d'utile au quotidien. Je ne suis pas senior et je ne prétends pas tout savoir, mais quand un projet me tient à coeur, je m'investis à fond et j'apprends vite.",
   skillsData: [
     "Python (Pandas, NumPy, Scikit-learn)",
     "SQL & Modélisation relationnelle",

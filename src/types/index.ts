@@ -16,6 +16,8 @@ export type LeadStatus =
 
 export type OptimizationLevel = "fidele" | "optimise" | "maximal";
 
+export type EmailTone = "humain_engage" | "coup_de_coeur" | "direct_tech";
+
 export interface ProfileExperience {
   id: string;
   title: string;
@@ -44,6 +46,7 @@ export interface MasterProfile {
   specialty: string;
   targetAvailability: string;
   summary: string;
+  personalStory?: string;
   skillsData: string[];
   skillsHealth: string[];
   experiences: ProfileExperience[];

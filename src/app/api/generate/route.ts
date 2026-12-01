@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { generateApplicationKit } from "@/lib/gemini";
-import { MasterProfile, OptimizationLevel, SectorTag } from "@/types";
+import { EmailTone, MasterProfile, OptimizationLevel, SectorTag } from "@/types";
 
 export async function POST(req: NextRequest) {
   try {
@@ -30,6 +30,15 @@ export async function POST(req: NextRequest) {
       body?.level === "maximal"
         ? body.level
         : "optimise";
+    const tone: EmailTone =
+      body?.tone === "humain_engage" ||
+      body?.tone === "coup_de_coeur" ||
+      body?.tone === "direct_tech"
+        ? body.tone
+        : "humain_engage";
+    const personalHook = body?.personalHook
+      ? String(body.personalHook)
+      : undefined;
     const apiKey = body?.apiKey ? String(body.apiKey) : undefined;
     const excludeRestricted =
       typeof body?.excludeRestricted === "boolean"
@@ -48,6 +57,8 @@ export async function POST(req: NextRequest) {
       contactRole,
       sectorHint,
       level,
+      tone,
+      personalHook,
       apiKey,
       excludeRestricted,
       excludedKeywords,
