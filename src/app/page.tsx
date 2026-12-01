@@ -10,27 +10,39 @@ import {
   Settings,
   HeartPulse,
   Database,
+  Layers,
 } from "lucide-react";
 import AnalyzerTab from "@/components/AnalyzerTab";
 import CrmTab from "@/components/CrmTab";
 import KasprTab from "@/components/KasprTab";
+import OffersTab from "@/components/OffersTab";
 import ProfileTab from "@/components/ProfileTab";
 import RadarTab from "@/components/RadarTab";
 import SettingsTab from "@/components/SettingsTab";
 import { DEFAULT_PROFILE } from "@/data/defaults";
+import { scoreOfferQuick } from "@/lib/offer-sources";
 import {
+  DEFAULT_AGGREGATOR_KEYS,
   DEFAULT_FILTER_PREFS,
+  loadAggregatorKeys,
+  loadCapturedOffers,
+  loadDismissedOfferIds,
   loadFilterPrefs,
   loadGeminiKey,
   loadLeads,
   loadProfile,
+  saveAggregatorKeys,
+  saveCapturedOffers,
+  saveDismissedOfferIds,
   saveFilterPrefs,
   saveGeminiKey,
   saveLeads,
   saveProfile,
 } from "@/lib/storage";
 import {
+  AggregatedOffer,
   FilterPreferences,
+  JobAggregatorKeys,
   LeadStatus,
   MasterProfile,
   RadarCompany,
@@ -38,13 +50,25 @@ import {
   TargetLead,
 } from "@/types";
 
-type TabId = "radar" | "analyzer" | "kaspr" | "crm" | "profile" | "settings";
+type TabId =
+  | "offers"
+  | "radar"
+  | "analyzer"
+  | "kaspr"
+  | "crm"
+  | "profile"
+  | "settings";
 
 export default function HomePage() {
-  const [activeTab, setActiveTab] = useState<TabId>("radar");
+  const [activeTab, setActiveTab] = useState<TabId>("offers");
   const [profile, setProfile] = useState<MasterProfile>(DEFAULT_PROFILE);
   const [leads, setLeads] = useState<TargetLead[]>([]);
   const [geminiApiKey, setGeminiApiKey] = useState("");
+  const [aggregatorKeys, setAggregatorKeys] = useState<JobAggregatorKeys>(
+    DEFAULT_AGGREGATOR_KEYS
+  );
+  const [capturedOffers, setCapturedOffers] = useState<AggregatedOffer[]>([]);
+  const [dismissedOfferIds, setDismissedOfferIds] = useState<string[]>([]);
   const [filterPrefs, setFilterPrefs] =
     useState<FilterPreferences>(DEFAULT_FILTER_PREFS);
   const [hydrated, setHydrated] = useState(false);
@@ -64,10 +88,53 @@ export default function HomePage() {
   } | null>(null);
 
   useEffect(() => {
-    setProfile(loadProfile());
+    const loadedProfile = loadProfile();
+    setProfile(loadedProfile);
     setLeads(loadLeads());
     setGeminiApiKey(loadGeminiKey());
     setFilterPrefs(loadFilterPrefs());
+    setAggregatorKeys(loadAggregatorKeys());
+    setDismissedOfferIds(loadDismissedOfferIds());
+
+    const existingCaptured = loadCapturedOffers();
+    const params = new URLSearchParams(window.location.search);
+    const capTitle = params.get("capture_title");
+    const capUrl = params.get("capture_url");
+    const capText = params.get("capture_text") || "";
+
+    if (capTitle || capUrl) {
+      const scored = scoreOfferQuick(
+        {
+          title: capTitle || "Offre capturée",
+          company: "Offre web capturée",
+          description: capText,
+        },
+        loadedProfile
+      );
+      const captured: AggregatedOffer = {
+        id: `cap-${Date.now()}`,
+        source: "capture_web",
+        title: capTitle || "Offre capturée",
+        company: "Offre capturée (à préciser)",
+        location: "PACA",
+        department: "83",
+        contractType: "Stage / Alternance",
+        publishedAt: new Date().toISOString(),
+        description: capText,
+        url: capUrl || "",
+        sectorTag: scored.sectorTag,
+        preScore: scored.preScore,
+        matchedKeywords: scored.matchedKeywords,
+      };
+      const updated = [captured, ...existingCaptured];
+      setCapturedOffers(updated);
+      saveCapturedOffers(updated);
+      setActiveTab("offers");
+      window.history.replaceState({}, "", window.location.pathname);
+    } else {
+      setCapturedOffers(existingCaptured);
+    }
+
     setHydrated(true);
   }, []);
 
@@ -89,6 +156,61 @@ export default function HomePage() {
   const handleSaveFilterPrefs = (prefs: FilterPreferences) => {
     setFilterPrefs(prefs);
     saveFilterPrefs(prefs);
+  };
+
+  const handleSaveAggregatorKeys = (keys: JobAggregatorKeys) => {
+    setAggregatorKeys(keys);
+    saveAggregatorKeys(keys);
+  };
+
+  const handleDismissOffer = (id: string) => {
+    const nextDismissed = Array.from(new Set([...dismissedOfferIds, id]));
+    setDismissedOfferIds(nextDismissed);
+    saveDismissedOfferIds(nextDismissed);
+    if (capturedOffers.some((o) => o.id === id)) {
+      const nextCap = capturedOffers.filter((o) => o.id !== id);
+      setCapturedOffers(nextCap);
+      saveCapturedOffers(nextCap);
+    }
+  };
+
+  const handleResetDismissed = () => {
+    setDismissedOfferIds([]);
+    saveDismissedOfferIds([]);
+  };
+
+  const handleKeepOfferInCrm = (offer: AggregatedOffer) => {
+    handleAddLead({
+      companyName: offer.company,
+      city: offer.location,
+      department: offer.department,
+      sectorTag: offer.sectorTag,
+      status: "a_cibler",
+      roleTitle: offer.title,
+      offerUrl: offer.url,
+      offerText: offer.description,
+      source: "quick_paste",
+    });
+    handleDismissOffer(offer.id);
+    setActiveTab("crm");
+  };
+
+  const handleAnalyzeAggregatedOffer = (offer: AggregatedOffer) => {
+    setDraftTarget({
+      companyName: offer.company,
+      city: offer.location,
+      department: offer.department,
+      roleTitle: offer.title,
+      contactName: "",
+      contactRole: "",
+      contactEmail: "",
+      contactLinkedin: "",
+      sectorHint: offer.sectorTag,
+      offerText: offer.description,
+      offerUrl: offer.url,
+    });
+    handleDismissOffer(offer.id);
+    setActiveTab("analyzer");
   };
 
   const handleAddLead = (
@@ -167,6 +289,11 @@ export default function HomePage() {
   const interviewsCount = leads.filter((l) => l.status === "entretien").length;
 
   const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
+    {
+      id: "offers",
+      label: "Offres (Tri Cartes)",
+      icon: <Layers className="h-4 w-4" />,
+    },
     { id: "radar", label: "Radar PACA", icon: <Radar className="h-4 w-4" /> },
     {
       id: "analyzer",
@@ -265,6 +392,21 @@ export default function HomePage() {
 
       {/* Main Content */}
       <main>
+        {activeTab === "offers" && (
+          <OffersTab
+            profile={profile}
+            aggregatorKeys={aggregatorKeys}
+            filterPrefs={filterPrefs}
+            capturedOffers={capturedOffers}
+            dismissedOfferIds={dismissedOfferIds}
+            onDismissOffer={handleDismissOffer}
+            onResetDismissed={handleResetDismissed}
+            onKeepInCrm={handleKeepOfferInCrm}
+            onAnalyzeOffer={handleAnalyzeAggregatedOffer}
+            onOpenSettings={() => setActiveTab("settings")}
+          />
+        )}
+
         {activeTab === "radar" && (
           <RadarTab
             filterPrefs={filterPrefs}
@@ -346,6 +488,8 @@ export default function HomePage() {
           <SettingsTab
             geminiApiKey={geminiApiKey}
             onSaveGeminiKey={handleSaveGeminiKey}
+            aggregatorKeys={aggregatorKeys}
+            onSaveAggregatorKeys={handleSaveAggregatorKeys}
             filterPrefs={filterPrefs}
             onSaveFilterPrefs={handleSaveFilterPrefs}
             profile={profile}

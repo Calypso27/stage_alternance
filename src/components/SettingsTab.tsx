@@ -8,12 +8,20 @@ import {
   Upload,
   ExternalLink,
   SlidersHorizontal,
+  Globe,
 } from "lucide-react";
-import { FilterPreferences, MasterProfile, TargetLead } from "@/types";
+import {
+  FilterPreferences,
+  JobAggregatorKeys,
+  MasterProfile,
+  TargetLead,
+} from "@/types";
 
 interface SettingsTabProps {
   geminiApiKey: string;
   onSaveGeminiKey: (key: string) => void;
+  aggregatorKeys: JobAggregatorKeys;
+  onSaveAggregatorKeys: (keys: JobAggregatorKeys) => void;
   filterPrefs: FilterPreferences;
   onSaveFilterPrefs: (prefs: FilterPreferences) => void;
   profile: MasterProfile;
@@ -24,6 +32,8 @@ interface SettingsTabProps {
 export default function SettingsTab({
   geminiApiKey,
   onSaveGeminiKey,
+  aggregatorKeys,
+  onSaveAggregatorKeys,
   filterPrefs,
   onSaveFilterPrefs,
   profile,
@@ -32,10 +42,19 @@ export default function SettingsTab({
 }: SettingsTabProps) {
   const [keyInput, setKeyInput] = useState(geminiApiKey);
   const [saved, setSaved] = useState(false);
+  const [aggDraft, setAggDraft] = useState<JobAggregatorKeys>(aggregatorKeys);
+  const [aggSaved, setAggSaved] = useState(false);
   const [keywordsText, setKeywordsText] = useState(
     filterPrefs.excludedKeywords.join(", ")
   );
   const [filterSaved, setFilterSaved] = useState(false);
+
+  const handleSaveAggregators = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSaveAggregatorKeys(aggDraft);
+    setAggSaved(true);
+    setTimeout(() => setAggSaved(false), 2000);
+  };
 
   const handleSaveFilters = (e: React.FormEvent) => {
     e.preventDefault();
@@ -247,6 +266,134 @@ export default function SettingsTab({
             Filtres d&apos;arrière-plan mis à jour.
           </p>
         )}
+      </form>
+
+      <form
+        onSubmit={handleSaveAggregators}
+        className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/70 p-5 lg:col-span-2"
+      >
+        <div className="flex items-start gap-2.5">
+          <Globe className="mt-0.5 h-5 w-5 text-emerald-400" />
+          <div>
+            <h2 className="text-lg font-semibold text-white">
+              Sources d&apos;offres multi-sites (APIs officielles gratuites)
+            </h2>
+            <p className="text-xs text-slate-400">
+              Optionnel : renseigne tes clés gratuites pour que l&apos;onglet
+              Offres collecte automatiquement depuis Indeed, HelloWork, WTTJ,
+              France Travail et La Bonne Alternance.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-white">
+                Adzuna France
+              </span>
+              <a
+                href="https://developer.adzuna.com/"
+                target="_blank"
+                rel="noreferrer"
+                className="text-[11px] text-cyan-400 hover:underline"
+              >
+                Créer clé gratuite
+              </a>
+            </div>
+            <input
+              type="text"
+              value={aggDraft.adzunaAppId}
+              onChange={(e) =>
+                setAggDraft({ ...aggDraft, adzunaAppId: e.target.value })
+              }
+              placeholder="ADZUNA App ID"
+              className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+            />
+            <input
+              type="password"
+              value={aggDraft.adzunaAppKey}
+              onChange={(e) =>
+                setAggDraft({ ...aggDraft, adzunaAppKey: e.target.value })
+              }
+              placeholder="ADZUNA App Key"
+              className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+            />
+          </div>
+
+          <div className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-white">
+                France Travail v2
+              </span>
+              <a
+                href="https://francetravail.io/"
+                target="_blank"
+                rel="noreferrer"
+                className="text-[11px] text-cyan-400 hover:underline"
+              >
+                Portail francetravail.io
+              </a>
+            </div>
+            <input
+              type="text"
+              value={aggDraft.ftClientId}
+              onChange={(e) =>
+                setAggDraft({ ...aggDraft, ftClientId: e.target.value })
+              }
+              placeholder="Client ID"
+              className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+            />
+            <input
+              type="password"
+              value={aggDraft.ftClientSecret}
+              onChange={(e) =>
+                setAggDraft({ ...aggDraft, ftClientSecret: e.target.value })
+              }
+              placeholder="Client Secret"
+              className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+            />
+          </div>
+
+          <div className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-white">
+                La Bonne Alternance
+              </span>
+              <a
+                href="https://api.apprentissage.beta.gouv.fr/"
+                target="_blank"
+                rel="noreferrer"
+                className="text-[11px] text-cyan-400 hover:underline"
+              >
+                Espace Dev Beta.gouv
+              </a>
+            </div>
+            <input
+              type="password"
+              value={aggDraft.lbaApiKey}
+              onChange={(e) =>
+                setAggDraft({ ...aggDraft, lbaApiKey: e.target.value })
+              }
+              placeholder="Clé API Bearer"
+              className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-white"
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            type="submit"
+            className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
+          >
+            Enregistrer les clés d&apos;offres
+          </button>
+          {aggSaved && (
+            <span className="text-xs text-emerald-400">
+              Clés d&apos;agrégation enregistrées.
+            </span>
+          )}
+        </div>
       </form>
     </div>
   );

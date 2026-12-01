@@ -110,6 +110,36 @@ export interface FilterPreferences {
   excludedKeywords: string[];
 }
 
+export type OfferSource =
+  | "adzuna"
+  | "france_travail"
+  | "la_bonne_alternance"
+  | "capture_web";
+
+export interface AggregatedOffer {
+  id: string;
+  source: OfferSource;
+  title: string;
+  company: string;
+  location: string;
+  department: string;
+  contractType: string;
+  publishedAt: string;
+  description: string;
+  url: string;
+  sectorTag: SectorTag;
+  preScore: number;
+  matchedKeywords: string[];
+}
+
+export interface JobAggregatorKeys {
+  adzunaAppId: string;
+  adzunaAppKey: string;
+  ftClientId: string;
+  ftClientSecret: string;
+  lbaApiKey: string;
+}
+
 export interface MxCheckResult {
   domain: string;
   valid: boolean;
