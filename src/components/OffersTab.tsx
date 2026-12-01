@@ -42,10 +42,18 @@ interface OffersTabProps {
 }
 
 const SOURCE_LABELS: Record<OfferSource, string> = {
+  ats_public: "Carrière Entreprise (Direct)",
   adzuna: "Adzuna (Indeed/HelloWork/WTTJ)",
   france_travail: "France Travail v2",
   la_bonne_alternance: "La Bonne Alternance",
   capture_web: "Capturée via Bookmarklet",
+};
+
+const LEVEL_LABELS: Record<string, string> = {
+  stage: "Stage",
+  alternance: "Alternance",
+  junior: "Junior / Débutant",
+  autre: "Non-Senior",
 };
 
 export default function OffersTab({
@@ -62,10 +70,17 @@ export default function OffersTab({
 }: OffersTabProps) {
   const [query, setQuery] = useState("stage data");
   const [dept, setDept] = useState("83,13,06");
+  const [levelMode, setLevelMode] = useState<
+    "no_senior" | "stage_alternance" | "all"
+  >("no_senior");
+  const [geoScope, setGeoScope] = useState<
+    "paca_plus_remote" | "paca_strict" | "france_all"
+  >("paca_plus_remote");
   const [maxDaysOld, setMaxDaysOld] = useState(30);
   const [viewMode, setViewMode] = useState<"cards" | "list">("cards");
   const [fetchedOffers, setFetchedOffers] = useState<AggregatedOffer[]>([]);
   const [configuredSources, setConfiguredSources] = useState<string[]>([]);
+  const [totalScanned, setTotalScanned] = useState(0);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [hasFetched, setHasFetched] = useState(false);
@@ -105,8 +120,12 @@ export default function OffersTab({
     [appOrigin]
   );
 
-  const handleCollect = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
+  const runCollect = async (opts?: {
+    q?: string;
+    d?: string;
+    lvl?: "no_senior" | "stage_alternance" | "all";
+    geo?: "paca_plus_remote" | "paca_strict" | "france_all";
+  }) => {
     setLoading(true);
     setWarnings([]);
     setHasFetched(true);
@@ -115,9 +134,11 @@ export default function OffersTab({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          query,
-          dept,
+          query: opts?.q ?? query,
+          dept: opts?.d ?? dept,
           maxDaysOld,
+          levelMode: opts?.lvl ?? levelMode,
+          geoScope: opts?.geo ?? geoScope,
           profile,
           keys: aggregatorKeys,
           excludeRestricted: filterPrefs.excludeRestrictedSectors,
@@ -129,6 +150,7 @@ export default function OffersTab({
       setConfiguredSources(
         Array.isArray(data.configuredSources) ? data.configuredSources : []
       );
+      setTotalScanned(Number(data.totalBeforeFilters || 0));
       setWarnings(Array.isArray(data.warnings) ? data.warnings : []);
     } catch {
       setWarnings(["Erreur réseau lors de la collecte d'offres."]);
@@ -136,6 +158,17 @@ export default function OffersTab({
       setLoading(false);
     }
   };
+
+  const handleCollect = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    await runCollect();
+  };
+
+  // Auto-collecte des l'ouverture pour afficher immediatement les offres Data/e-Sante non-senior
+  useEffect(() => {
+    void runCollect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Raccourcis clavier en Mode Cartes : Fleche gauche = Passer, Fleche droite = Garder & Dossier IA
   useEffect(() => {
@@ -209,7 +242,7 @@ export default function OffersTab({
           onSubmit={handleCollect}
           className="grid grid-cols-1 gap-3 md:grid-cols-12"
         >
-          <div className="md:col-span-5">
+          <div className="md:col-span-4">
             <label className="mb-1 block text-xs text-slate-400">
               Requête (presets rapides ci-dessous)
             </label>
@@ -223,31 +256,49 @@ export default function OffersTab({
           </div>
 
           <div className="md:col-span-3">
-            <label className="mb-1 block text-xs text-slate-400">Zone</label>
+            <label className="mb-1 block text-xs text-slate-400">
+              Filtre niveau (Anti-Senior)
+            </label>
             <select
-              value={dept}
-              onChange={(e) => setDept(e.target.value)}
+              value={levelMode}
+              onChange={(e) =>
+                setLevelMode(
+                  e.target.value as "no_senior" | "stage_alternance" | "all"
+                )
+              }
               className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
             >
-              <option value="83,13,06">PACA (83 + 13 + 06)</option>
-              <option value="83">Toulon / Var (83)</option>
-              <option value="13">Aix / Marseille (13)</option>
-              <option value="06">Nice / Sophia (06)</option>
+              <option value="no_senior">
+                Sans Seniors (Stage / Alternance / Junior)
+              </option>
+              <option value="stage_alternance">
+                Stage & Alternance uniquement
+              </option>
+              <option value="all">Tous niveaux</option>
             </select>
           </div>
 
-          <div className="md:col-span-2">
+          <div className="md:col-span-3">
             <label className="mb-1 block text-xs text-slate-400">
-              Fraîcheur
+              Portée géographique
             </label>
             <select
-              value={maxDaysOld}
-              onChange={(e) => setMaxDaysOld(Number(e.target.value))}
+              value={geoScope}
+              onChange={(e) =>
+                setGeoScope(
+                  e.target.value as
+                    | "paca_plus_remote"
+                    | "paca_strict"
+                    | "france_all"
+                )
+              }
               className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
             >
-              <option value={7}>7 jours</option>
-              <option value={14}>14 jours</option>
-              <option value={30}>30 jours</option>
+              <option value="paca_plus_remote">
+                PACA + Remote / e-Santé FR
+              </option>
+              <option value="paca_strict">PACA strict (83/13/06)</option>
+              <option value="france_all">Toute la France</option>
             </select>
           </div>
 
@@ -258,45 +309,79 @@ export default function OffersTab({
               className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-medium text-white hover:bg-cyan-500 disabled:opacity-50"
             >
               <Search className="h-4 w-4" />
-              {loading ? "Collecte..." : "Collecter"}
+              {loading ? "Collecte..." : "Actualiser"}
             </button>
           </div>
         </form>
 
-        <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          <span className="text-[11px] text-slate-400">Presets :</span>
-          {[
-            "stage data",
-            "stage data sante",
-            "stage biostatistique",
-            "alternance data analyst",
-          ].map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              onClick={() => setQuery(preset)}
-              className="rounded-md border border-slate-800 bg-slate-950 px-2.5 py-1 text-[11px] text-slate-300 hover:border-cyan-500 hover:text-white"
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] text-slate-400">Zone :</span>
+            <select
+              value={dept}
+              onChange={(e) => setDept(e.target.value)}
+              className="rounded-md border border-slate-800 bg-slate-950 px-2 py-1 text-[11px] text-slate-200"
             >
-              {preset}
-            </button>
-          ))}
+              <option value="83,13,06">83 + 13 + 06</option>
+              <option value="83">Toulon / Var (83)</option>
+              <option value="13">Aix / Marseille (13)</option>
+              <option value="06">Nice / Sophia (06)</option>
+            </select>
+            <select
+              value={maxDaysOld}
+              onChange={(e) => setMaxDaysOld(Number(e.target.value))}
+              className="rounded-md border border-slate-800 bg-slate-950 px-2 py-1 text-[11px] text-slate-200"
+            >
+              <option value={7}>7 jours</option>
+              <option value={14}>14 jours</option>
+              <option value={30}>30 jours</option>
+            </select>
+            <span className="text-[11px] text-slate-400">Presets :</span>
+            {[
+              "stage data",
+              "stage data sante",
+              "data analyst junior",
+              "alternance data",
+            ].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => {
+                  setQuery(preset);
+                  void runCollect({ q: preset });
+                }}
+                className="rounded-md border border-slate-800 bg-slate-950 px-2.5 py-1 text-[11px] text-slate-300 hover:border-cyan-500 hover:text-white"
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+          {hasFetched && (
+            <span className="text-[11px] text-slate-400">
+              {totalScanned} annonces analysées -&gt; {visibleOffers.length}{" "}
+              retenues (seniors exclus)
+            </span>
+          )}
         </div>
 
-        {hasFetched && configuredSources.length === 0 && (
-          <div className="mt-4 rounded-lg border border-amber-800/60 bg-amber-950/30 p-3 text-xs text-amber-200">
-            Aucune clé d&apos;API d&apos;offres (Adzuna, France Travail ou La
-            Bonne Alternance) n&apos;est encore configurée. Tu peux déjà
-            utiliser le <strong>Lanceur 5 jobboards + Bookmarklet</strong>{" "}
-            ci-dessous sans clé, ou ajouter tes clés gratuites dans{" "}
+        {hasFetched && configuredSources.length <= 1 && (
+          <p className="mt-3 text-[11px] text-slate-400">
+            Sources actives :{" "}
+            <strong className="text-slate-200">
+              ATS Direct Entreprises (Doctolib, Alan, Owkin, Lifen, Talan,
+              Devoteam, Alten, Eurofins, Ekimetrics, Mirakl...)
+            </strong>
+            . Pour ajouter aussi Indeed/HelloWork/France Travail en flux
+            automatique, ajoute tes clés gratuites dans{" "}
             <button
               type="button"
               onClick={onOpenSettings}
-              className="font-semibold text-cyan-300 underline"
+              className="font-semibold text-cyan-400 underline"
             >
               Réglages / Vercel
             </button>
             .
-          </div>
+          </p>
         )}
 
         {warnings.length > 0 && (
@@ -341,6 +426,11 @@ export default function OffersTab({
                 <span className="rounded-full border border-slate-700 bg-slate-950 px-2.5 py-0.5 text-[11px] text-slate-300">
                   {SOURCE_LABELS[currentCard.source]}
                 </span>
+                {currentCard.levelTag && (
+                  <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
+                    {LEVEL_LABELS[currentCard.levelTag] || "Non-Senior"}
+                  </span>
+                )}
               </div>
 
               <span className="text-xs text-slate-400">

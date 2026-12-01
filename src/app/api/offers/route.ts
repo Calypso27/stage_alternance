@@ -3,7 +3,14 @@ import {
   detectOfferRestriction,
   isCompanyRestricted,
 } from "@/lib/eligibility";
-import { deduplicateOffers, scoreOfferQuick } from "@/lib/offer-sources";
+import {
+  classifyOfferLevel,
+  deduplicateOffers,
+  matchesDataDomain,
+  matchesGeoScope,
+  scoreOfferQuick,
+} from "@/lib/offer-sources";
+import { fetchPublicAtsOffers } from "@/lib/public-ats";
 import {
   AggregatedOffer,
   JobAggregatorKeys,
@@ -12,7 +19,7 @@ import {
 
 interface RawOfferCandidate {
   id: string;
-  source: "adzuna" | "france_travail" | "la_bonne_alternance";
+  source: "ats_public" | "adzuna" | "france_travail" | "la_bonne_alternance";
   title: string;
   company: string;
   location: string;
@@ -232,6 +239,14 @@ export async function POST(req: NextRequest) {
     const query = String(body?.query || "stage data").trim();
     const dept = String(body?.dept || "83,13,06").trim();
     const maxDaysOld = Math.min(60, Math.max(1, Number(body?.maxDaysOld || 30)));
+    const levelMode = (body?.levelMode || "no_senior") as
+      | "no_senior"
+      | "stage_alternance"
+      | "all";
+    const geoScope = (body?.geoScope || "paca_plus_remote") as
+      | "paca_plus_remote"
+      | "paca_strict"
+      | "france_all";
     const profile = body?.profile as MasterProfile | undefined;
     const clientKeys = (body?.keys || {}) as Partial<JobAggregatorKeys>;
     const excludeRestricted =
@@ -268,8 +283,10 @@ export async function POST(req: NextRequest) {
       ""
     ).trim();
 
-    const tasks: Promise<RawOfferCandidate[]>[] = [];
-    const configuredSources: string[] = [];
+    const tasks: Promise<RawOfferCandidate[]>[] = [fetchPublicAtsOffers(query)];
+    const configuredSources: string[] = [
+      "ATS Direct Entreprises (Data & e-Santé)",
+    ];
     const warnings: string[] = [];
 
     if (adzunaAppId && adzunaAppKey) {
@@ -317,7 +334,10 @@ export async function POST(req: NextRequest) {
       }
     });
 
-    // Filtrage silencieux arriere-plan (structures a habilitation / ZRR / mots-cles exclus)
+    // 1. Filtrage silencieux arriere-plan (structures a habilitation / ZRR / mots-cles exclus)
+    // 2. Filtre domaine Data / Data Analyst / e-Sante Data
+    // 3. Filtre Anti-Senior / Niveau
+    // 4. Filtre geographique
     const filtered = rawCombined.filter((item) => {
       if (
         isCompanyRestricted(
@@ -338,17 +358,41 @@ export async function POST(req: NextRequest) {
       ) {
         return false;
       }
+
+      if (!matchesDataDomain(item.title, item.description, query)) {
+        return false;
+      }
+
+      const { isSenior, levelTag } = classifyOfferLevel(
+        item.title,
+        item.description,
+        item.contractType
+      );
+      if (levelMode === "no_senior" && isSenior) {
+        return false;
+      }
+      if (
+        levelMode === "stage_alternance" &&
+        levelTag !== "stage" &&
+        levelTag !== "alternance"
+      ) {
+        return false;
+      }
+
+      if (!matchesGeoScope(item.location, item.description, dept, geoScope)) {
+        return false;
+      }
+
       return true;
     });
 
     const scored: AggregatedOffer[] = filtered.map((item) => {
-      const { sectorTag, preScore, matchedKeywords } = scoreOfferQuick(
-        item,
-        profile
-      );
+      const { sectorTag, levelTag, preScore, matchedKeywords } =
+        scoreOfferQuick(item, profile);
       return {
         ...item,
         sectorTag,
+        levelTag,
         preScore,
         matchedKeywords,
       };
@@ -362,6 +406,7 @@ export async function POST(req: NextRequest) {
       offers,
       configuredSources,
       warnings,
+      totalBeforeFilters: rawCombined.length,
     });
   } catch (error) {
     return NextResponse.json(

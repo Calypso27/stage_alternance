@@ -111,10 +111,13 @@ export interface FilterPreferences {
 }
 
 export type OfferSource =
+  | "ats_public"
   | "adzuna"
   | "france_travail"
   | "la_bonne_alternance"
   | "capture_web";
+
+export type OfferLevelTag = "stage" | "alternance" | "junior" | "autre";
 
 export interface AggregatedOffer {
   id: string;
@@ -128,6 +131,7 @@ export interface AggregatedOffer {
   description: string;
   url: string;
   sectorTag: SectorTag;
+  levelTag?: OfferLevelTag;
   preScore: number;
   matchedKeywords: string[];
 }
