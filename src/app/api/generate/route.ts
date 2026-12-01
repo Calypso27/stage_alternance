@@ -31,6 +31,13 @@ export async function POST(req: NextRequest) {
         ? body.level
         : "optimise";
     const apiKey = body?.apiKey ? String(body.apiKey) : undefined;
+    const excludeRestricted =
+      typeof body?.excludeRestricted === "boolean"
+        ? body.excludeRestricted
+        : true;
+    const excludedKeywords = Array.isArray(body?.excludedKeywords)
+      ? body.excludedKeywords.map(String)
+      : [];
 
     const result = await generateApplicationKit({
       profile,
@@ -42,6 +49,8 @@ export async function POST(req: NextRequest) {
       sectorHint,
       level,
       apiKey,
+      excludeRestricted,
+      excludedKeywords,
     });
 
     return NextResponse.json(result);

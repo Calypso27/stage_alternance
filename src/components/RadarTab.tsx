@@ -11,15 +11,18 @@ import {
   Sparkles,
 } from "lucide-react";
 import { PACA_CURATED_TARGETS } from "@/data/defaults";
+import { isCompanyRestricted } from "@/lib/eligibility";
 import { buildLinkedinXrayUrl } from "@/lib/email-utils";
-import { RadarCompany, SectorTag } from "@/types";
+import { FilterPreferences, RadarCompany, SectorTag } from "@/types";
 
 interface RadarTabProps {
+  filterPrefs: FilterPreferences;
   onAddCompanyToCrm: (company: RadarCompany) => void;
   onAnalyzeCompany: (company: RadarCompany) => void;
 }
 
 export default function RadarTab({
+  filterPrefs,
   onAddCompanyToCrm,
   onAnalyzeCompany,
 }: RadarTabProps) {
@@ -42,7 +45,13 @@ export default function RadarTab({
     setError("");
     setHasSearched(true);
     try {
-      const params = new URLSearchParams({ q: query, dept, sector });
+      const params = new URLSearchParams({
+        q: query,
+        dept,
+        sector,
+        excludeRestricted: String(filterPrefs.excludeRestrictedSectors),
+        excludedKeywords: filterPrefs.excludedKeywords.join(","),
+      });
       const res = await fetch(`/api/radar?${params.toString()}`);
       const data = await res.json();
       if (!res.ok) {
@@ -59,6 +68,19 @@ export default function RadarTab({
   };
 
   const filteredCurated = PACA_CURATED_TARGETS.filter((c) => {
+    if (filterPrefs.excludeRestrictedSectors && c.requiresClearance) {
+      return false;
+    }
+    if (
+      isCompanyRestricted(
+        c.name,
+        c.nafCode,
+        filterPrefs.excludedKeywords,
+        filterPrefs.excludeRestrictedSectors
+      )
+    ) {
+      return false;
+    }
     const matchSector =
       curatedFilter === "all" || c.sectorTag === curatedFilter;
     const matchDept =
@@ -152,7 +174,7 @@ export default function RadarTab({
                 Dispositifs Médicaux & Biotech
               </option>
               <option value="data_tech">
-                Data Général, IT, Conseil & Défense
+                Data Général, IT, Conseil & Ingénierie
               </option>
             </select>
           </div>

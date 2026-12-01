@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { buildGmailComposeUrl } from "@/lib/email-utils";
 import {
+  FilterPreferences,
   GeneratedKit,
   MasterProfile,
   OptimizationLevel,
@@ -23,6 +24,7 @@ import {
 interface AnalyzerTabProps {
   profile: MasterProfile;
   geminiApiKey: string;
+  filterPrefs: FilterPreferences;
   draftTarget: {
     companyName: string;
     city: string;
@@ -42,6 +44,7 @@ interface AnalyzerTabProps {
 export default function AnalyzerTab({
   profile,
   geminiApiKey,
+  filterPrefs,
   draftTarget,
   onSaveLead,
 }: AnalyzerTabProps) {
@@ -104,6 +107,8 @@ export default function AnalyzerTab({
           sectorHint: sectorHint || undefined,
           level,
           apiKey: geminiApiKey || undefined,
+          excludeRestricted: filterPrefs.excludeRestrictedSectors,
+          excludedKeywords: filterPrefs.excludedKeywords,
         }),
       });
       const data = await res.json();

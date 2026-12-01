@@ -19,14 +19,18 @@ import RadarTab from "@/components/RadarTab";
 import SettingsTab from "@/components/SettingsTab";
 import { DEFAULT_PROFILE } from "@/data/defaults";
 import {
+  DEFAULT_FILTER_PREFS,
+  loadFilterPrefs,
   loadGeminiKey,
   loadLeads,
   loadProfile,
+  saveFilterPrefs,
   saveGeminiKey,
   saveLeads,
   saveProfile,
 } from "@/lib/storage";
 import {
+  FilterPreferences,
   LeadStatus,
   MasterProfile,
   RadarCompany,
@@ -41,6 +45,8 @@ export default function HomePage() {
   const [profile, setProfile] = useState<MasterProfile>(DEFAULT_PROFILE);
   const [leads, setLeads] = useState<TargetLead[]>([]);
   const [geminiApiKey, setGeminiApiKey] = useState("");
+  const [filterPrefs, setFilterPrefs] =
+    useState<FilterPreferences>(DEFAULT_FILTER_PREFS);
   const [hydrated, setHydrated] = useState(false);
 
   const [draftTarget, setDraftTarget] = useState<{
@@ -61,6 +67,7 @@ export default function HomePage() {
     setProfile(loadProfile());
     setLeads(loadLeads());
     setGeminiApiKey(loadGeminiKey());
+    setFilterPrefs(loadFilterPrefs());
     setHydrated(true);
   }, []);
 
@@ -77,6 +84,11 @@ export default function HomePage() {
   const handleSaveGeminiKey = (key: string) => {
     setGeminiApiKey(key);
     saveGeminiKey(key);
+  };
+
+  const handleSaveFilterPrefs = (prefs: FilterPreferences) => {
+    setFilterPrefs(prefs);
+    saveFilterPrefs(prefs);
   };
 
   const handleAddLead = (
@@ -255,6 +267,7 @@ export default function HomePage() {
       <main>
         {activeTab === "radar" && (
           <RadarTab
+            filterPrefs={filterPrefs}
             onAddCompanyToCrm={handleAddCompanyToCrm}
             onAnalyzeCompany={handleAnalyzeCompany}
           />
@@ -264,6 +277,7 @@ export default function HomePage() {
           <AnalyzerTab
             profile={profile}
             geminiApiKey={geminiApiKey}
+            filterPrefs={filterPrefs}
             draftTarget={draftTarget}
             onSaveLead={handleAddLead}
           />
@@ -332,6 +346,8 @@ export default function HomePage() {
           <SettingsTab
             geminiApiKey={geminiApiKey}
             onSaveGeminiKey={handleSaveGeminiKey}
+            filterPrefs={filterPrefs}
+            onSaveFilterPrefs={handleSaveFilterPrefs}
             profile={profile}
             leads={leads}
             onImportBackup={(data) => {

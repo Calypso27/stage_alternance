@@ -4,6 +4,7 @@ import {
   OptimizationLevel,
   SectorTag,
 } from "@/types";
+import { detectOfferRestriction } from "@/lib/eligibility";
 
 const HEALTH_KEYWORDS = [
   "sante",
@@ -194,16 +195,35 @@ export async function generateApplicationKit(params: {
   sectorHint?: SectorTag;
   level: OptimizationLevel;
   apiKey?: string;
+  excludeRestricted?: boolean;
+  excludedKeywords?: string[];
 }): Promise<{
   kit: GeneratedKit;
   engine: "gemini" | "offline_fallback";
   model?: string;
   warning?: string;
 }> {
+  const excludeRestricted = params.excludeRestricted ?? true;
+  const excludedKeywords = params.excludedKeywords ?? [];
+  const restrictedMatch = detectOfferRestriction(
+    `${params.companyName} ${params.roleTitle} ${params.offerText}`,
+    excludedKeywords,
+    excludeRestricted
+  );
+
+  const applyRestrictionPenalty = (kit: GeneratedKit): GeneratedKit => {
+    if (!restrictedMatch) return kit;
+    return {
+      ...kit,
+      score: Math.min(kit.score, 25),
+      rationale: `Critères d'accès restreints détectés dans l'annonce (habilitation / zone réglementée) : priorité basse recommandée. ${kit.rationale}`,
+    };
+  };
+
   const effectiveKey = (params.apiKey || process.env.GEMINI_API_KEY || "").trim();
   if (!effectiveKey) {
     return {
-      kit: generateOfflineKit(params),
+      kit: applyRestrictionPenalty(generateOfflineKit(params)),
       engine: "offline_fallback",
       warning:
         "Aucune clé Gemini configurée : kit généré par le moteur local déterministe. Ajoutez une clé Google AI Studio gratuite dans Réglages pour activer l'IA.",
@@ -237,6 +257,7 @@ CONSIGNES IMPERATIVES :
 3. Si l'entreprise relève de la santé (centre de santé, hôpital, clinique, medtech, biotech), sectorTag = "sante_medtech" et insiste sur la double compétence Data + e-Santé/DM. Sinon sectorTag = "data_general" et valorise Data/Python/SQL/BI + rigueur analytique sur données complexes/capteurs.
 4. linkedinPitch doit faire STRICTEMENT moins de 295 caractères (note d'invitation LinkedIn).
 5. emailBody doit être concis (5 à 8 lignes maximum), percutant, humain, sans jargon pompeux.
+6. Ne mentionne jamais de nationalité ou de statut administratif dans le CV, l'email ou le pitch.
 
 SCHEMA JSON ATTENDU :
 {
@@ -326,14 +347,14 @@ SCHEMA JSON ATTENDU :
         followupJ12: parsed.followupJ12 || fallback.followupJ12,
       };
 
-      return { kit, engine: "gemini", model };
+      return { kit: applyRestrictionPenalty(kit), engine: "gemini", model };
     } catch (err) {
       lastError = err instanceof Error ? err.message : "Erreur Gemini";
     }
   }
 
   return {
-    kit: generateOfflineKit(params),
+    kit: applyRestrictionPenalty(generateOfflineKit(params)),
     engine: "offline_fallback",
     warning: `Fallback local activé (${lastError || "quota/clé Gemini indisponible"}).`,
   };

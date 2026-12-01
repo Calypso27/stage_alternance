@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { NAF_GROUPS } from "@/data/defaults";
+import { isCompanyRestricted } from "@/lib/eligibility";
 import { detectSectorTag } from "@/lib/gemini";
 import { RadarCompany } from "@/types";
 
@@ -52,6 +53,12 @@ export async function GET(req: NextRequest) {
   const dept = (searchParams.get("dept") || "83,13,06").trim();
   const sector = (searchParams.get("sector") || "all").trim();
   const page = Math.max(1, Number(searchParams.get("page") || "1") || 1);
+  const excludeRestricted =
+    searchParams.get("excludeRestricted") !== "false";
+  const excludedKeywords = (searchParams.get("excludedKeywords") || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
 
   const apiUrl = new URL("https://recherche-entreprises.api.gouv.fr/search");
 
@@ -97,7 +104,17 @@ export async function GET(req: NextRequest) {
       ? data.results
       : [];
 
-    const results: RadarCompany[] = rawResults.map((item, idx) => {
+    const results: RadarCompany[] = rawResults
+      .filter(
+        (item) =>
+          !isCompanyRestricted(
+            item.nom_complet || item.nom_raison_sociale || "",
+            item.activite_principale || "",
+            excludedKeywords,
+            excludeRestricted
+          )
+      )
+      .map((item, idx) => {
       const name = item.nom_complet || item.nom_raison_sociale || "Entreprise";
       const naf = item.activite_principale || "";
       const city = item.siege?.libelle_commune || "PACA";

@@ -1,12 +1,21 @@
 "use client";
 
 import React, { useState } from "react";
-import { KeyRound, Cloud, Download, Upload, ExternalLink } from "lucide-react";
-import { MasterProfile, TargetLead } from "@/types";
+import {
+  KeyRound,
+  Cloud,
+  Download,
+  Upload,
+  ExternalLink,
+  SlidersHorizontal,
+} from "lucide-react";
+import { FilterPreferences, MasterProfile, TargetLead } from "@/types";
 
 interface SettingsTabProps {
   geminiApiKey: string;
   onSaveGeminiKey: (key: string) => void;
+  filterPrefs: FilterPreferences;
+  onSaveFilterPrefs: (prefs: FilterPreferences) => void;
   profile: MasterProfile;
   leads: TargetLead[];
   onImportBackup: (data: { profile?: MasterProfile; leads?: TargetLead[] }) => void;
@@ -15,12 +24,32 @@ interface SettingsTabProps {
 export default function SettingsTab({
   geminiApiKey,
   onSaveGeminiKey,
+  filterPrefs,
+  onSaveFilterPrefs,
   profile,
   leads,
   onImportBackup,
 }: SettingsTabProps) {
   const [keyInput, setKeyInput] = useState(geminiApiKey);
   const [saved, setSaved] = useState(false);
+  const [keywordsText, setKeywordsText] = useState(
+    filterPrefs.excludedKeywords.join(", ")
+  );
+  const [filterSaved, setFilterSaved] = useState(false);
+
+  const handleSaveFilters = (e: React.FormEvent) => {
+    e.preventDefault();
+    const keywords = keywordsText
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    onSaveFilterPrefs({
+      excludeRestrictedSectors: filterPrefs.excludeRestrictedSectors,
+      excludedKeywords: keywords,
+    });
+    setFilterSaved(true);
+    setTimeout(() => setFilterSaved(false), 2000);
+  };
 
   const handleSaveKey = (e: React.FormEvent) => {
     e.preventDefault();
@@ -158,6 +187,67 @@ export default function SettingsTab({
           </label>
         </div>
       </div>
+
+      <form
+        onSubmit={handleSaveFilters}
+        className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/70 p-5 lg:col-span-2"
+      >
+        <div className="flex items-start gap-2.5">
+          <SlidersHorizontal className="mt-0.5 h-5 w-5 text-cyan-400" />
+          <div>
+            <h2 className="text-lg font-semibold text-white">
+              Filtres de recherche (arrière-plan)
+            </h2>
+            <p className="text-xs text-slate-400">
+              Paramètres silencieux appliqués automatiquement dans le Radar et
+              l&apos;Analyseur d&apos;offres.
+            </p>
+          </div>
+        </div>
+
+        <label className="flex cursor-pointer items-center gap-2.5 text-xs text-slate-200">
+          <input
+            type="checkbox"
+            checked={filterPrefs.excludeRestrictedSectors}
+            onChange={(e) =>
+              onSaveFilterPrefs({
+                ...filterPrefs,
+                excludeRestrictedSectors: e.target.checked,
+              })
+            }
+            className="h-4 w-4 rounded border-slate-700 bg-slate-950 text-cyan-500"
+          />
+          Masquer automatiquement les structures à habilitation / zones
+          réglementées (Défense, armées, ZRR)
+        </label>
+
+        <div>
+          <label className="mb-1 block text-xs text-slate-400">
+            Mots-clés ou entreprises à masquer (séparés par des virgules)
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <input
+              type="text"
+              value={keywordsText}
+              onChange={(e) => setKeywordsText(e.target.value)}
+              placeholder="ex: entreprise1, motcle2"
+              className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-cyan-500 focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="rounded-lg bg-slate-800 px-4 py-2 text-xs font-medium text-white hover:bg-slate-700"
+            >
+              Enregistrer les filtres
+            </button>
+          </div>
+        </div>
+
+        {filterSaved && (
+          <p className="text-xs text-emerald-400">
+            Filtres d&apos;arrière-plan mis à jour.
+          </p>
+        )}
+      </form>
     </div>
   );
 }

@@ -102,6 +102,12 @@ export interface RadarCompany {
   notes?: string;
   curated?: boolean;
   targetRoleHint?: string;
+  requiresClearance?: boolean;
+}
+
+export interface FilterPreferences {
+  excludeRestrictedSectors: boolean;
+  excludedKeywords: string[];
 }
 
 export interface MxCheckResult {
