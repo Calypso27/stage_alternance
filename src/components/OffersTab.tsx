@@ -15,6 +15,7 @@ import {
   Check,
   RotateCcw,
   Bookmark,
+  Building2,
 } from "lucide-react";
 import {
   buildBookmarkletCode,
@@ -26,6 +27,7 @@ import {
   JobAggregatorKeys,
   MasterProfile,
   OfferSource,
+  SectorTag,
 } from "@/types";
 
 interface OffersTabProps {
@@ -70,6 +72,7 @@ export default function OffersTab({
 }: OffersTabProps) {
   const [query, setQuery] = useState("stage data");
   const [dept, setDept] = useState("83,13,06");
+  const [sectorFilter, setSectorFilter] = useState<"all" | SectorTag>("all");
   const [levelMode, setLevelMode] = useState<
     "no_senior" | "stage_alternance" | "all"
   >("no_senior");
@@ -85,7 +88,9 @@ export default function OffersTab({
   const [loading, setLoading] = useState(false);
   const [hasFetched, setHasFetched] = useState(false);
   const [copiedBookmarklet, setCopiedBookmarklet] = useState(false);
-  const [appOrigin, setAppOrigin] = useState("https://stage-alternance.vercel.app");
+  const [appOrigin, setAppOrigin] = useState(
+    "https://stage-alternance.vercel.app"
+  );
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -96,19 +101,36 @@ export default function OffersTab({
   const visibleOffers = useMemo(() => {
     const merged = [...capturedOffers, ...fetchedOffers];
     const dismissedSet = new Set(dismissedOfferIds);
-    return merged.filter((o) => !dismissedSet.has(o.id));
-  }, [capturedOffers, fetchedOffers, dismissedOfferIds]);
+    return merged.filter(
+      (o) =>
+        !dismissedSet.has(o.id) &&
+        (sectorFilter === "all" || o.sectorTag === sectorFilter)
+    );
+  }, [capturedOffers, fetchedOffers, dismissedOfferIds, sectorFilter]);
+
+  const dataGeneralCount = useMemo(
+    () =>
+      visibleOffers.filter((o) => o.sectorTag === "data_general").length,
+    [visibleOffers]
+  );
+  const healthCount = useMemo(
+    () =>
+      visibleOffers.filter((o) => o.sectorTag === "sante_medtech").length,
+    [visibleOffers]
+  );
 
   const currentCard = visibleOffers[0] || null;
 
   const cityForLauncher =
     dept === "83"
       ? "Toulon"
-      : dept === "13"
-        ? "Marseille"
-        : dept === "06"
-          ? "Nice"
-          : "Toulon";
+      : dept === "aix"
+        ? "Aix-en-Provence"
+        : dept === "13"
+          ? "Marseille"
+          : dept === "06"
+            ? "Nice"
+            : "Aix-en-Provence";
 
   const jobBoardLinks = useMemo(
     () => buildJobBoardSearchLinks(query, cityForLauncher),
@@ -125,6 +147,7 @@ export default function OffersTab({
     d?: string;
     lvl?: "no_senior" | "stage_alternance" | "all";
     geo?: "paca_plus_remote" | "paca_strict" | "france_all";
+    sec?: "all" | SectorTag;
   }) => {
     setLoading(true);
     setWarnings([]);
@@ -139,6 +162,7 @@ export default function OffersTab({
           maxDaysOld,
           levelMode: opts?.lvl ?? levelMode,
           geoScope: opts?.geo ?? geoScope,
+          sectorFilter: opts?.sec ?? sectorFilter,
           profile,
           keys: aggregatorKeys,
           excludeRestricted: filterPrefs.excludeRestrictedSectors,
@@ -164,13 +188,11 @@ export default function OffersTab({
     await runCollect();
   };
 
-  // Auto-collecte des l'ouverture pour afficher immediatement les offres Data/e-Sante non-senior
   useEffect(() => {
     void runCollect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Raccourcis clavier en Mode Cartes : Fleche gauche = Passer, Fleche droite = Garder & Dossier IA
   useEffect(() => {
     if (viewMode !== "cards" || !currentCard) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -201,12 +223,18 @@ export default function OffersTab({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold text-white">
-              Flux d&apos;Offres Multi-Sites (Collecte & Tri Rapide)
+              Flux d&apos;Offres Multi-Sites (Équilibré Data Général &amp; Santé)
             </h2>
             <p className="text-xs text-slate-400">
-              Collecte dédupliquée et pré-scorée depuis Adzuna (Indeed,
-              HelloWork, WTTJ...), France Travail v2 et La Bonne Alternance +
-              captures Bookmarklet.
+              Fiches enrichies avec contexte structure, missions et profil
+              recherché.{" "}
+              <span className="text-cyan-300">
+                {dataGeneralCount} Data Général
+              </span>{" "}
+              ·{" "}
+              <span className="text-emerald-300">
+                {healthCount} Data Santé / DM
+              </span>
             </p>
           </div>
 
@@ -242,17 +270,34 @@ export default function OffersTab({
           onSubmit={handleCollect}
           className="grid grid-cols-1 gap-3 md:grid-cols-12"
         >
-          <div className="md:col-span-4">
+          <div className="md:col-span-3">
             <label className="mb-1 block text-xs text-slate-400">
-              Requête (presets rapides ci-dessous)
+              Requête
             </label>
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="ex: stage data, data sante, alternance data..."
+              placeholder="ex: stage data, data analyst..."
               className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-cyan-500 focus:outline-none"
             />
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="mb-1 block text-xs text-slate-400">
+              Axe sectoriel
+            </label>
+            <select
+              value={sectorFilter}
+              onChange={(e) =>
+                setSectorFilter(e.target.value as "all" | SectorTag)
+              }
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white"
+            >
+              <option value="all">Tous (Équilibré)</option>
+              <option value="data_general">Data Général uniquement</option>
+              <option value="sante_medtech">Data Santé &amp; DM</option>
+            </select>
           </div>
 
           <div className="md:col-span-3">
@@ -266,22 +311,20 @@ export default function OffersTab({
                   e.target.value as "no_senior" | "stage_alternance" | "all"
                 )
               }
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white"
             >
               <option value="no_senior">
                 Sans Seniors (Stage / Alternance / Junior)
               </option>
               <option value="stage_alternance">
-                Stage & Alternance uniquement
+                Stage &amp; Alternance uniquement
               </option>
               <option value="all">Tous niveaux</option>
             </select>
           </div>
 
-          <div className="md:col-span-3">
-            <label className="mb-1 block text-xs text-slate-400">
-              Portée géographique
-            </label>
+          <div className="md:col-span-2">
+            <label className="mb-1 block text-xs text-slate-400">Portée</label>
             <select
               value={geoScope}
               onChange={(e) =>
@@ -292,10 +335,10 @@ export default function OffersTab({
                     | "france_all"
                 )
               }
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs text-white"
             >
               <option value="paca_plus_remote">
-                PACA + Remote / e-Santé FR
+                PACA + France Tech/Remote
               </option>
               <option value="paca_strict">PACA strict (83/13/06)</option>
               <option value="france_all">Toute la France</option>
@@ -322,9 +365,10 @@ export default function OffersTab({
               onChange={(e) => setDept(e.target.value)}
               className="rounded-md border border-slate-800 bg-slate-950 px-2 py-1 text-[11px] text-slate-200"
             >
-              <option value="83,13,06">83 + 13 + 06</option>
+              <option value="83,13,06">PACA (83 + 13 + 06)</option>
               <option value="83">Toulon / Var (83)</option>
-              <option value="13">Aix / Marseille (13)</option>
+              <option value="aix">Aix-en-Provence (Les Milles)</option>
+              <option value="13">Marseille &amp; 13</option>
               <option value="06">Nice / Sophia (06)</option>
             </select>
             <select
@@ -339,8 +383,8 @@ export default function OffersTab({
             <span className="text-[11px] text-slate-400">Presets :</span>
             {[
               "stage data",
+              "data analyst",
               "stage data sante",
-              "data analyst junior",
               "alternance data",
             ].map((preset) => (
               <button
@@ -359,28 +403,28 @@ export default function OffersTab({
           {hasFetched && (
             <span className="text-[11px] text-slate-400">
               {totalScanned} annonces analysées -&gt; {visibleOffers.length}{" "}
-              retenues (seniors exclus)
+              retenues
             </span>
           )}
         </div>
 
         {hasFetched && configuredSources.length <= 1 && (
           <p className="mt-3 text-[11px] text-slate-400">
-            Sources actives :{" "}
+            Sources directes actives :{" "}
             <strong className="text-slate-200">
-              ATS Direct Entreprises (Doctolib, Alan, Owkin, Lifen, Talan,
-              Devoteam, Alten, Eurofins, Ekimetrics, Mirakl...)
+              Talan, Devoteam, ALTEN, Dataiku, Algolia, Ekimetrics, Doctolib,
+              Alan, Owkin, Lifen, Eurofins, Mirakl, Datadog, Swile, Pennylane,
+              Qonto...
             </strong>
-            . Pour ajouter aussi Indeed/HelloWork/France Travail en flux
-            automatique, ajoute tes clés gratuites dans{" "}
+            . Ajoute tes clés gratuites Adzuna / France Travail dans{" "}
             <button
               type="button"
               onClick={onOpenSettings}
               className="font-semibold text-cyan-400 underline"
             >
               Réglages / Vercel
-            </button>
-            .
+            </button>{" "}
+            pour encore plus d&apos;offres locales à Aix et Toulon.
           </p>
         )}
 
@@ -447,6 +491,45 @@ export default function OffersTab({
               {currentCard.contractType ? ` · ${currentCard.contractType}` : ""}
             </p>
 
+            {/* Bloc structure sur l'entreprise */}
+            {currentCard.companyInfo && (
+              <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950/90 p-3.5">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-300">
+                    <Building2 className="h-3.5 w-3.5" />
+                    À propos de la structure
+                  </span>
+                  {currentCard.companyInfo.website && (
+                    <a
+                      href={currentCard.companyInfo.website}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[11px] text-cyan-400 hover:underline"
+                    >
+                      Site entreprise
+                    </a>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-300">
+                  <span>
+                    <strong className="text-slate-400">Secteur :</strong>{" "}
+                    {currentCard.companyInfo.sector}
+                  </span>
+                  <span>
+                    <strong className="text-slate-400">Taille :</strong>{" "}
+                    {currentCard.companyInfo.size}
+                  </span>
+                  <span>
+                    <strong className="text-slate-400">Présence :</strong>{" "}
+                    {currentCard.companyInfo.pacaPresence}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs text-slate-400">
+                  {currentCard.companyInfo.about}
+                </p>
+              </div>
+            )}
+
             {currentCard.matchedKeywords.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {currentCard.matchedKeywords.map((kw) => (
@@ -460,9 +543,15 @@ export default function OffersTab({
               </div>
             )}
 
-            <p className="mt-4 max-h-48 overflow-y-auto whitespace-pre-line rounded-lg border border-slate-800 bg-slate-950/70 p-3.5 text-xs leading-relaxed text-slate-300">
-              {currentCard.description || "Pas de description détaillée fournie."}
-            </p>
+            <div className="mt-3">
+              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                Missions &amp; Détails du poste
+              </p>
+              <p className="max-h-52 overflow-y-auto whitespace-pre-line rounded-lg border border-slate-800 bg-slate-950/70 p-3.5 text-xs leading-relaxed text-slate-300">
+                {currentCard.description ||
+                  "Pas de description détaillée fournie."}
+              </p>
+            </div>
 
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap gap-2">
@@ -488,7 +577,7 @@ export default function OffersTab({
                   className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-emerald-500"
                 >
                   <Sparkles className="h-4 w-4" />
-                  Garder & Dossier IA (→)
+                  Garder &amp; Dossier IA (→)
                 </button>
               </div>
 
@@ -523,8 +612,15 @@ export default function OffersTab({
                   </div>
                   <p className="mt-1 text-xs text-slate-400">
                     {offer.company} · {offer.location} ({offer.department}) ·{" "}
-                    {SOURCE_LABELS[offer.source]}
+                    {offer.sectorTag === "sante_medtech"
+                      ? "Santé/DM"
+                      : "Data Général"}
                   </p>
+                  {offer.companyInfo && (
+                    <p className="mt-1 text-[11px] text-cyan-300/90">
+                      {offer.companyInfo.sector} · {offer.companyInfo.size}
+                    </p>
+                  )}
                   <p className="mt-2 line-clamp-3 text-xs text-slate-300">
                     {offer.description}
                   </p>
@@ -573,12 +669,12 @@ export default function OffersTab({
       ) : (
         <div className="flex flex-col items-center justify-center rounded-xl border border-slate-800 bg-slate-900/50 p-8 text-center">
           <p className="text-sm font-medium text-slate-200">
-            Pile de tri vide
+            Pile de tri vide pour ce filtre
           </p>
           <p className="mt-1 max-w-lg text-xs text-slate-400">
-            Clique sur &quot;Collecter&quot; (si tes clés gratuites
-            Adzuna/France Travail sont ajoutées) ou capture une annonce depuis
-            LinkedIn / WTTJ / HelloWork / Indeed avec le Bookmarklet ci-dessous.
+            Essaie de passer en portée &quot;PACA + France Tech/Remote&quot; ou
+            &quot;Tous (Équilibré)&quot;, ou utilise le Lanceur 5 jobboards sur{" "}
+            <strong>{cityForLauncher}</strong> ci-dessous.
           </p>
           {dismissedOfferIds.length > 0 && (
             <button
@@ -597,12 +693,12 @@ export default function OffersTab({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/70 p-5 lg:col-span-7">
           <h3 className="text-base font-semibold text-white">
-            Lanceur rapide 5 Jobboards (pré-filtré PACA)
+            Lanceur rapide 5 Jobboards ({cityForLauncher})
           </h3>
           <p className="text-xs text-slate-400">
             Ouvre directement ta recherche (&quot;{query}&quot; autour de{" "}
-            {cityForLauncher}) sur les 5 sites sans retaper les filtres ni
-            risquer de blocage anti-bot.
+            {cityForLauncher}) sur LinkedIn, WTTJ, HelloWork, Indeed et France
+            Travail.
           </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {jobBoardLinks.map((jb) => (

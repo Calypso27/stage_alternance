@@ -82,6 +82,11 @@ const PACA_CITY_PATTERNS = [
   "marseille",
   "aix-en-provence",
   "aix en provence",
+  "aix",
+  "les milles",
+  "13100",
+  "13290",
+  "13090",
   "nice",
   "sophia antipolis",
   "sophia",
@@ -211,25 +216,65 @@ export function matchesGeoScope(
   const normLoc = normalizePlain(location);
   const isPaca = isPacaLocation(location, description);
 
-  if (geoScope === "paca_strict") {
-    if (!isPaca) return false;
-    if (dept !== "83,13,06") {
-      if (dept === "83") return normLoc.includes("toulon") || normLoc.includes("83") || normLoc.includes("var") || normLoc.includes("hyeres");
-      if (dept === "13") return normLoc.includes("marseille") || normLoc.includes("aix") || normLoc.includes("13");
-      if (dept === "06") return normLoc.includes("nice") || normLoc.includes("sophia") || normLoc.includes("06") || normLoc.includes("antibes");
+  const matchesSelectedDept = () => {
+    if (dept === "83,13,06" || !dept) return true;
+    if (dept === "aix") {
+      return (
+        normLoc.includes("aix") ||
+        normLoc.includes("les milles") ||
+        normLoc.includes("rousset") ||
+        normLoc.includes("13100") ||
+        normLoc.includes("13290") ||
+        normLoc.includes("13090")
+      );
+    }
+    if (dept === "83") {
+      return (
+        normLoc.includes("toulon") ||
+        normLoc.includes("83") ||
+        normLoc.includes("var") ||
+        normLoc.includes("hyeres")
+      );
+    }
+    if (dept === "13") {
+      return (
+        normLoc.includes("marseille") ||
+        normLoc.includes("aix") ||
+        normLoc.includes("les milles") ||
+        normLoc.includes("13")
+      );
+    }
+    if (dept === "06") {
+      return (
+        normLoc.includes("nice") ||
+        normLoc.includes("sophia") ||
+        normLoc.includes("06") ||
+        normLoc.includes("antibes") ||
+        normLoc.includes("mougins")
+      );
     }
     return true;
+  };
+
+  if (geoScope === "paca_strict") {
+    return isPaca && matchesSelectedDept();
   }
 
   if (geoScope === "paca_plus_remote") {
-    if (isPaca) return true;
-    const isRemote =
+    if (isPaca && matchesSelectedDept()) return true;
+    // Egalite stricte entre Data General et Data Sante : on accepte aussi Remote, France, et grands poles tech/data FR
+    const isRemoteOrFranceTech =
       normLoc.includes("remote") ||
       normLoc.includes("teletravail") ||
       normLoc.includes("france") ||
-      normLoc.includes("hybrid");
-    const isHealth = detectSectorTag(`${location} ${description}`) === "sante_medtech";
-    return isRemote || isHealth;
+      normLoc.includes("hybrid") ||
+      normLoc.includes("paris") ||
+      normLoc.includes("lyon") ||
+      normLoc.includes("montpellier") ||
+      normLoc.includes("bordeaux") ||
+      normLoc.includes("toulouse") ||
+      normLoc.includes("nantes");
+    return isRemoteOrFranceTech;
   }
 
   return true;
@@ -281,13 +326,15 @@ export function scoreOfferQuick(
 
   const matchedProfile = profileTokens.filter((t) => combined.includes(t));
 
-  let score = 42;
+  let score = 44;
   score += Math.min(matchedData.length * 5, 22);
   score += Math.min(matchedProfile.length * 2, 10);
-  if (sectorTag === "sante_medtech") score += 10;
+  if (sectorTag === "sante_medtech") score += 3;
   if (levelTag === "stage" || levelTag === "alternance") score += 12;
   else if (levelTag === "junior") score += 6;
-  if (isPacaLocation(offer.location || "", offer.description)) score += 16;
+  if (isPacaLocation(offer.location || "", offer.description)) score += 22;
+  const normLoc = normalizePlain(offer.location || "");
+  if (normLoc.includes("aix") || normLoc.includes("toulon")) score += 4;
   if (isSenior) score -= 35;
 
   const preScore = Math.min(99, Math.max(15, score));

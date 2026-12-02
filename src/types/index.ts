@@ -122,6 +122,14 @@ export type OfferSource =
 
 export type OfferLevelTag = "stage" | "alternance" | "junior" | "autre";
 
+export interface OfferCompanyInfo {
+  sector: string;
+  size: string;
+  pacaPresence: string;
+  website?: string;
+  about: string;
+}
+
 export interface AggregatedOffer {
   id: string;
   source: OfferSource;
@@ -137,6 +145,7 @@ export interface AggregatedOffer {
   levelTag?: OfferLevelTag;
   preScore: number;
   matchedKeywords: string[];
+  companyInfo?: OfferCompanyInfo;
 }
 
 export interface JobAggregatorKeys {

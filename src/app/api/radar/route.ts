@@ -70,7 +70,9 @@ export async function GET(req: NextRequest) {
   };
 
   apiUrl.searchParams.set("q", q || defaultQueryBySector[sector] || "data");
-  if (dept && dept !== "all") {
+  if (dept === "aix") {
+    apiUrl.searchParams.set("code_postal", "13100,13290,13090,13080");
+  } else if (dept && dept !== "all") {
     apiUrl.searchParams.set("departement", dept);
   }
   if (

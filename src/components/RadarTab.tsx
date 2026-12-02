@@ -87,7 +87,11 @@ export default function RadarTab({
     const matchSector =
       curatedFilter === "all" || c.sectorTag === curatedFilter;
     const matchDept =
-      dept === "83,13,06" || dept.split(",").includes(c.department);
+      dept === "83,13,06"
+        ? true
+        : dept === "aix"
+          ? c.city.toLowerCase().includes("aix")
+          : dept.split(",").includes(c.department);
     return matchSector && matchDept;
   });
 
@@ -147,7 +151,8 @@ export default function RadarTab({
             >
               <option value="83,13,06">Toute la cible (83 + 13 + 06)</option>
               <option value="83">Toulon / Var (83)</option>
-              <option value="13">Aix-en-Provence / Marseille (13)</option>
+              <option value="aix">Aix-en-Provence (13100 / Les Milles)</option>
+              <option value="13">Marseille &amp; Bouches-du-Rhône (13)</option>
               <option value="06">Nice / Sophia Antipolis (06)</option>
             </select>
           </div>

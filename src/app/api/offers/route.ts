@@ -10,11 +10,17 @@ import {
   matchesGeoScope,
   scoreOfferQuick,
 } from "@/lib/offer-sources";
-import { fetchPublicAtsOffers } from "@/lib/public-ats";
+import {
+  enrichSmartRecruitersOffer,
+  fetchPublicAtsOffers,
+  PublicAtsOffer,
+} from "@/lib/public-ats";
 import {
   AggregatedOffer,
   JobAggregatorKeys,
   MasterProfile,
+  OfferCompanyInfo,
+  SectorTag,
 } from "@/types";
 
 interface RawOfferCandidate {
@@ -28,10 +34,13 @@ interface RawOfferCandidate {
   publishedAt: string;
   description: string;
   url: string;
+  companyInfo?: OfferCompanyInfo;
+  srMeta?: { slug: string; postingId: string };
 }
 
 function mapDeptToWhere(dept: string): string {
   if (dept === "83") return "Toulon";
+  if (dept === "aix") return "Aix-en-Provence";
   if (dept === "13") return "Marseille";
   if (dept === "06") return "Nice";
   return "Provence-Alpes-Côte d'Azur";
@@ -130,7 +139,10 @@ async function fetchFranceTravailOffers(params: {
     "https://api.francetravail.io/partenaire/offresdemploi/v2/offres/search"
   );
   searchUrl.searchParams.set("motsCles", params.query);
-  searchUrl.searchParams.set("departement", params.dept || "83,13,06");
+  searchUrl.searchParams.set(
+    "departement",
+    params.dept === "aix" ? "13" : params.dept || "83,13,06"
+  );
   searchUrl.searchParams.set("range", "0-24");
 
   const res = await fetch(searchUrl.toString(), {
@@ -175,6 +187,7 @@ async function fetchLaBonneAlternanceOffers(params: {
 }): Promise<RawOfferCandidate[]> {
   const coordsByDept: Record<string, { lat: string; lon: string }> = {
     "83": { lat: "43.1242", lon: "5.928" },
+    aix: { lat: "43.5297", lon: "5.4474" },
     "13": { lat: "43.2965", lon: "5.3698" },
     "06": { lat: "43.7102", lon: "7.262" },
   };
@@ -247,6 +260,9 @@ export async function POST(req: NextRequest) {
       | "paca_plus_remote"
       | "paca_strict"
       | "france_all";
+    const sectorFilter = (body?.sectorFilter || "all") as
+      | "all"
+      | SectorTag;
     const profile = body?.profile as MasterProfile | undefined;
     const clientKeys = (body?.keys || {}) as Partial<JobAggregatorKeys>;
     const excludeRestricted =
@@ -386,21 +402,65 @@ export async function POST(req: NextRequest) {
       return true;
     });
 
-    const scored: AggregatedOffer[] = filtered.map((item) => {
-      const { sectorTag, levelTag, preScore, matchedKeywords } =
-        scoreOfferQuick(item, profile);
-      return {
-        ...item,
-        sectorTag,
-        levelTag,
-        preScore,
-        matchedKeywords,
-      };
-    });
+    // Hydratation des details structures SmartRecruiters pour les top offres retenues (max 12)
+    const srTargets = filtered.filter((i) => i.srMeta).slice(0, 12);
+    const enrichedMap = new Map<string, PublicAtsOffer>();
+    if (srTargets.length > 0) {
+      const enrichedResults = await Promise.allSettled(
+        srTargets.map((item) => enrichSmartRecruitersOffer(item as PublicAtsOffer))
+      );
+      for (const r of enrichedResults) {
+        if (r.status === "fulfilled") {
+          enrichedMap.set(r.value.id, r.value);
+        }
+      }
+    }
 
-    const offers = deduplicateOffers(scored).sort(
+    const scored: AggregatedOffer[] = filtered
+      .map((rawItem) => {
+        const enriched = enrichedMap.get(rawItem.id);
+        const item = enriched || rawItem;
+        const { sectorTag, levelTag, preScore, matchedKeywords } =
+          scoreOfferQuick(item, profile);
+        return {
+          id: item.id,
+          source: item.source,
+          title: item.title,
+          company: item.company,
+          location: item.location,
+          department: item.department,
+          contractType: item.contractType,
+          publishedAt: item.publishedAt,
+          description: item.description,
+          url: item.url,
+          companyInfo: item.companyInfo,
+          sectorTag,
+          levelTag,
+          preScore,
+          matchedKeywords,
+        };
+      })
+      .filter(
+        (o) => sectorFilter === "all" || o.sectorTag === sectorFilter
+      );
+
+    const deduped = deduplicateOffers(scored).sort(
       (a, b) => b.preScore - a.preScore
     );
+
+    // En mode "all", on interleave Data General et Sante pour equilibrer la pile de tri
+    let offers: AggregatedOffer[] = deduped;
+    if (sectorFilter === "all") {
+      const dataOnly = deduped.filter((o) => o.sectorTag === "data_general");
+      const healthOnly = deduped.filter((o) => o.sectorTag === "sante_medtech");
+      const interleaved: AggregatedOffer[] = [];
+      const maxLen = Math.max(dataOnly.length, healthOnly.length);
+      for (let i = 0; i < maxLen; i++) {
+        if (i < dataOnly.length) interleaved.push(dataOnly[i]);
+        if (i < healthOnly.length) interleaved.push(healthOnly[i]);
+      }
+      offers = interleaved;
+    }
 
     return NextResponse.json({
       offers,

@@ -6,6 +6,7 @@ import {
   SectorTag,
 } from "@/types";
 import { detectOfferRestriction } from "@/lib/eligibility";
+import { cleanCompanyForSearch } from "@/lib/email-utils";
 
 const HEALTH_KEYWORDS = [
   "sante",
@@ -127,7 +128,9 @@ export function generateOfflineKit(params: {
 
   const firstName = contactName ? contactName.trim().split(/\s+/)[0] : "";
   const greeting = firstName ? `Bonjour ${firstName},` : "Bonjour,";
-  const compLabel = companyName.trim() || "votre équipe";
+  const compLabel = companyName.trim()
+    ? cleanCompanyForSearch(companyName)
+    : "votre équipe";
   const roleLabel = roleTitle.trim() || "Stage Data";
 
   const hookLine = personalHook?.trim()
