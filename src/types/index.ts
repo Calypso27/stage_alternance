@@ -155,6 +155,8 @@ export interface MxCheckResult {
   error?: string;
 }
 
+export type ContactAuthority = "decideur" | "operationnel" | "non_decideur";
+
 export interface ParsedKasprContact {
   firstName: string;
   lastName: string;
@@ -163,4 +165,5 @@ export interface ParsedKasprContact {
   company: string;
   email: string;
   linkedinUrl: string;
+  authority?: ContactAuthority;
 }

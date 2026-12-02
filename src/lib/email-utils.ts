@@ -1,4 +1,4 @@
-import { ParsedKasprContact } from "@/types";
+import { ContactAuthority, ParsedKasprContact } from "@/types";
 
 export function normalizeSlug(value: string): string {
   return value
@@ -6,6 +6,27 @@ export function normalizeSlug(value: string): string {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
+}
+
+function normalizePlain(value: string): string {
+  return (value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+export function cleanCompanyForSearch(company: string): string {
+  let clean = (company || "")
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\s+\/\s+.*/g, " ")
+    .replace(/\s+-\s+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (clean.toUpperCase().startsWith("CHITS")) {
+    clean = "Hôpital Sainte-Musse";
+  }
+  return clean || company.trim();
 }
 
 export function generateEmailPatterns(
@@ -49,17 +70,102 @@ export function buildGmailComposeUrl(params: {
   return url.toString();
 }
 
+const XRAY_EXCLUSIONS =
+  "-stagiaire -stage -intern -internship -alternant -alternante -alternance -apprenti -etudiant -student -doctorant -phd -interne";
+
 export function buildLinkedinXrayUrl(
   company: string,
   mode: "data" | "sante" | "rh"
 ): string {
+  const cleanCompany = cleanCompanyForSearch(company);
   const roleQueries: Record<typeof mode, string> = {
-    data: '("Head of Data" OR "Lead Data" OR "Data Manager" OR "Data Scientist" OR "Data Engineer" OR "CTO")',
-    sante: '("DIM" OR "DSI" OR "e-sante" OR "donnees de sante" OR "recherche clinique" OR "Data" OR "Biomedical")',
-    rh: '("Campus Manager" OR "Talent Acquisition" OR "Stage" OR "Alternance" OR "Ressources Humaines" OR "RH")',
+    data: '("Directeur des Systèmes d\'Information" OR "DSI" OR "Head of Data" OR "Directeur Data" OR "Responsable Data" OR "Data Manager" OR "Lead Data" OR "Chief Data Officer" OR "CTO" OR "Responsable Informatique" OR "Directeur Technique")',
+    sante: '("Directeur des Systèmes d\'Information" OR "DSI" OR "Directeur de la Recherche" OR "Responsable R&D" OR "Responsable Recherche" OR "Chef de service" OR "Médecin DIM" OR "Responsable DIM" OR "Responsable Entrepôt de Données" OR "Directeur Innovation" OR "Responsable Informatique")',
+    rh: '("DRH" OR "Directeur des Ressources Humaines" OR "Directrice des Ressources Humaines" OR "Responsable Recrutement" OR "Talent Acquisition Manager" OR "Head of Talent" OR "Campus Manager" OR "Responsable Relations Écoles" OR "Chargé de recrutement" OR "Chargée de recrutement")',
   };
-  const q = `site:linkedin.com/in "${company}" ${roleQueries[mode]}`;
+  const q = `site:linkedin.com/in "${cleanCompany}" ${roleQueries[mode]} ${XRAY_EXCLUSIONS}`;
   return `https://www.google.com/search?q=${encodeURIComponent(q)}`;
+}
+
+export function buildLinkedinPeopleUrl(
+  company: string,
+  mode: "data" | "sante" | "rh"
+): string {
+  const cleanCompany = cleanCompanyForSearch(company);
+  const kwByMode: Record<typeof mode, string> = {
+    data: `${cleanCompany} (DSI OR "Head of Data" OR "Responsable Data" OR "Directeur Informatique" OR CTO)`,
+    sante: `${cleanCompany} (DSI OR "Responsable R&D" OR "Directeur Recherche" OR "Médecin DIM" OR "Responsable Informatique")`,
+    rh: `${cleanCompany} (DRH OR "Responsable Recrutement" OR "Campus Manager" OR "Relations Écoles")`,
+  };
+  return `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(
+    kwByMode[mode]
+  )}&origin=GLOBAL_SEARCH_HEADER`;
+}
+
+const DECIDER_PATTERNS = [
+  "directeur",
+  "directrice",
+  "responsable",
+  "head of",
+  "dsi",
+  "cto",
+  "cdo",
+  "cio",
+  "ceo",
+  "vp ",
+  "chief",
+  "manager",
+  "lead",
+  "chef de service",
+  "chef de pole",
+  "chef de projet",
+  "drh",
+  "talent acquisition",
+  "recrutement",
+  "campus",
+  "relations ecoles",
+  "fondateur",
+  "founder",
+  "medecin dim",
+];
+
+const NON_DECIDER_PATTERNS = [
+  "stagiaire",
+  "stage",
+  "intern",
+  "alternant",
+  "alternante",
+  "alternance",
+  "apprenti",
+  "etudiant",
+  "student",
+  "doctorant",
+  "phd",
+  "these",
+  "interne",
+  "bachelier",
+  "eleve",
+  "assistant recherche",
+];
+
+export function classifyContactAuthority(jobTitle: string): ContactAuthority {
+  const norm = normalizePlain(jobTitle);
+  if (!norm.trim()) return "operationnel";
+
+  const hasDecider = DECIDER_PATTERNS.some((p) => {
+    if (p.length <= 4) {
+      return new RegExp(`(^|[^a-z0-9])${p.trim()}([^a-z0-9]|$)`).test(norm);
+    }
+    return norm.includes(p);
+  });
+
+  const hasNonDecider = NON_DECIDER_PATTERNS.some((p) =>
+    new RegExp(`(^|[^a-z0-9])${p}([^a-z0-9]|$)`).test(norm)
+  );
+
+  if (hasNonDecider && !hasDecider) return "non_decideur";
+  if (hasDecider) return "decideur";
+  return "operationnel";
 }
 
 function splitCsvLine(line: string, delimiter: string): string[] {
@@ -140,6 +246,7 @@ export function parseKasprCsv(csvText: string): ParsedKasprContact[] {
       company: company || "Entreprise à préciser",
       email,
       linkedinUrl,
+      authority: classifyContactAuthority(jobTitle),
     });
   }
 
@@ -147,8 +254,12 @@ export function parseKasprCsv(csvText: string): ParsedKasprContact[] {
 }
 
 export function parseKasprSmartPaste(rawText: string): ParsedKasprContact {
-  const emailMatch = rawText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
-  const linkedinMatch = rawText.match(/https?:\/\/(?:[a-z]+\.)?linkedin\.com\/in\/[^\s,;]+/i);
+  const emailMatch = rawText.match(
+    /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/
+  );
+  const linkedinMatch = rawText.match(
+    /https?:\/\/(?:[a-z]+\.)?linkedin\.com\/in\/[^\s,;]+/i
+  );
 
   const cleanedLines = rawText
     .split(/\r?\n/)
@@ -174,5 +285,6 @@ export function parseKasprSmartPaste(rawText: string): ParsedKasprContact {
     company,
     email: emailMatch ? emailMatch[0] : "",
     linkedinUrl: linkedinMatch ? linkedinMatch[0] : "",
+    authority: classifyContactAuthority(jobTitle),
   };
 }

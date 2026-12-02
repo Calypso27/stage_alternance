@@ -12,7 +12,10 @@ import {
 } from "lucide-react";
 import { PACA_CURATED_TARGETS } from "@/data/defaults";
 import { isCompanyRestricted } from "@/lib/eligibility";
-import { buildLinkedinXrayUrl } from "@/lib/email-utils";
+import {
+  buildLinkedinPeopleUrl,
+  buildLinkedinXrayUrl,
+} from "@/lib/email-utils";
 import { FilterPreferences, RadarCompany, SectorTag } from "@/types";
 
 interface RadarTabProps {
@@ -345,20 +348,34 @@ function CompanyCard({
           )}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-slate-300 hover:border-slate-500"
-          title="Trouver le responsable Data/DIM sur LinkedIn puis révéler son email via Kaspr"
+          className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-slate-300 hover:border-cyan-500"
+          title="X-Ray Google sans stagiaires : cible DSI, Responsable R&D, DIM, Head of Data"
         >
           <ExternalLink className="h-3 w-3" />
-          X-Ray {isHealth ? "DIM/Data" : "Manager"}
+          {isHealth ? "Décideurs R&D/DSI" : "Décideurs Data/DSI"}
         </a>
         <a
           href={buildLinkedinXrayUrl(company.name, "rh")}
           target="_blank"
           rel="noreferrer"
           className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-slate-300 hover:border-slate-500"
+          title="X-Ray Google sans stagiaires : DRH, Responsable Recrutement, Campus Manager"
         >
           <ExternalLink className="h-3 w-3" />
-          X-Ray RH
+          Décideurs RH
+        </a>
+        <a
+          href={buildLinkedinPeopleUrl(
+            company.name,
+            isHealth ? "sante" : "data"
+          )}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 rounded-md border border-blue-900/60 bg-blue-950/30 px-2.5 py-1 text-xs text-blue-300 hover:border-blue-500"
+          title="Ouvrir directement sur LinkedIn People (prêt pour extension Kaspr)"
+        >
+          <ExternalLink className="h-3 w-3" />
+          LinkedIn
         </a>
       </div>
     </div>
